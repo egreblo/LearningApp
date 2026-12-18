@@ -9,6 +9,8 @@ public sealed class MockAuthService : IAuthService
 
     public event Action? Changed;
 
+    public Task InitializeAsync() => Task.CompletedTask;
+
     public Task SignInWithGoogleAsync()
     {
         CurrentUser = new UserProfile("Erik", "erik@primjer.hr");

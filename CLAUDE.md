@@ -7,12 +7,14 @@ Jezik sučelja: hrvatski. Jezik koda, tablica i identifikatora: engleski.
 ## Odluke (već donesene)
 
 - MVP je samo: brzi unos pitanja + AI odgovor + resursi + Elaboriraj + potpitanja + povijest + profil.
-- Stack (ažurirano 2026-12-18): **Blazor WebAssembly (.NET 10, C#)** na GitHub Pages + **Supabase** (Postgres, Google Auth, Edge Function). Zamjenjuje raniji plan (.NET minimal API + SQLite + zasebni frontend), jer GitHub Pages poslužuje samo statične datoteke.
-  - Sva logika je u C#: ekrani su `.razor` s code-behindom (`*.razor.cs`), servisi i handleri u C#. Kod je u `src/Curiosity/`, slojevi: `Domain/` (modeli i sučelja), `Services/`, `Data/` (Supabase), `Pages/`, `Layout/`.
-  - Sve što radi u pregledniku je javno, pa **tajni ključ (Gemini) nikad nije u C# kodu ni u repozitoriju**. Jedina serverska točka je mala Supabase Edge Function (TypeScript, u `supabase/functions/`) koja drži ključ kao secret i proslijedi zahtjev LLM-u. C# `ILlmProvider` implementacija zove nju s Supabase JWT-om.
-  - Podaci: C# klijent (`supabase-csharp`, prije korištenja provjeriti podršku za Blazor WASM i Google OAuth) čita i piše izravno u Postgres, a Row Level Security osigurava da svatko vidi samo svoje.
-  - Objava: GitHub Actions (`.github/workflows/deploy.yml`) objavljuje na Pages; repozitorij mora biti javan. Supabase URL i anon ključ su javni po dizajnu (GitHub *Variables*); `service_role` ključ nikad u aplikaciji.
-  - Isti obrazac objave i Supabasea koristi korisnikov projekt Outfit Tracker (`pametni-ormar`, React), vidi njegov `docs/POSTAVLJANJE.md`.
+- Stack (ažurirano 2026-12-18): **Blazor WebAssembly (.NET 10, C#)** na GitHub Pages + **Firebase na besplatnom Spark planu** (Auth s Googleom, Firestore, Firebase AI Logic za Gemini). Zamjenjuje raniji plan (.NET minimal API + SQLite), a potom i Supabase, jer GitHub Pages poslužuje samo statične datoteke, a Firebase AI Logic ne traži vlastiti server.
+  - Sva logika je u C#: ekrani su `.razor` s code-behindom (`*.razor.cs`), servisi u C#. Kod je u `src/Curiosity/`, slojevi: `Domain/` (modeli, sučelja, čista pravila), `Services/`, `Data/Mock/` (demo), `Data/Firebase/`, `Pages/`, `Layout/`. Ekrani i servisi ovise samo o sučeljima `IAuthService`, `IThreadRepository`, `ILlmProvider`.
+  - Firebase nema .NET SDK za preglednik, pa C# zove tanki JS most `wwwroot/js/firebase-bridge.js` (Firebase JS SDK s gstatic CDN-a, verzija zakucana). Most ima samo primitivne operacije (prijava, Firestore, Gemini); prompti i mapiranje su u C#.
+  - **Demo način:** ako su `apiKey`, `projectId`, `appId` u `wwwroot/firebase-config.json` prazni, `Program.cs` registrira mock implementacije. Firebase web konfiguracija je javna po dizajnu i smije u repozitorij.
+  - Sve u pregledniku je javno, pa **nikakav tajni ključ nije u kodu**: Gemini ključ drži Firebase AI Logic, a zloupotrebu ograničava **App Check** (reCAPTCHA Enterprise za web; obavezan za AI Logic). Pristup podacima čuvaju Security Rules (`firestore.rules`): svatko samo `users/{svoj uid}/...`.
+  - **Ne koristiti Cloud Functions ni išta što traži Blaze plan / karticu.** Spark ograničenja: 20 000 upisa i 50 000 čitanja Firestorea dnevno; nakon prekoračenja usluga staje.
+  - Objava: GitHub Actions (`.github/workflows/deploy.yml`) objavljuje na Pages (`https://egreblo.github.io/LearningApp/`); repozitorij mora biti javan. Postavljanje Firebasea: `docs/POSTAVLJANJE.md`.
+  - Korisnikov raniji projekt Outfit Tracker (`pametni-ormar`, React + Supabase) koristi isti obrazac objave na Pages, vidi njegov `docs/POSTAVLJANJE.md`.
 - LLM: besplatna razina nekog API-ja (npr. Gemini). Prije implementacije provjeri aktualne uvjete i limite besplatne razine. Bez plaćanja, ni za razvojnog korisnika ni za krajnje korisnike.
 - LLM se poziva isključivo preko sučelja `ILlmProvider`, da se pružatelj može zamijeniti bez prepisivanja aplikacije. Polje `model` u porukama bilježi što je generiralo odgovor.
 - Prijava: Google (OAuth). Gumbi Apple i e-pošta postoje u dizajnu, ali nisu u MVP-u dok se ne odluči drugačije.
@@ -35,23 +37,23 @@ Referentni HTML/CSS ekrana nalazi se u artifactu "Aplikacija za dnevno učenje: 
 
 Svi id-evi su UUID, vremena u UTC.
 
-- `profiles` (zamjenjuje `users`; prijavu vodi Supabase `auth.users`): id (= auth.users.id), email, name, created_at
-- `topics`: id, user_id (FK), name
-- `threads`: id, user_id (FK), topic_id (FK), title, created_at, updated_at
-- `messages`: id, thread_id (FK), role (`user` | `assistant`), kind (`question` | `short` | `long` | `followup`), content, model, created_at
-- `resources`: id, message_id (FK), title, url, domain
-- `user_interests`: user_id (FK), topic_id (FK)
+Konceptualni model (domena u C#: `Domain/Models.cs`): korisnik 1..n tema, 1..n pitanja (threads); tema 1..n pitanja; pitanje 1..n poruka; poruka 1..n resursa; korisnik n..m tema (interesi). Poruka: `role` (`user` | `assistant`), `kind` (`question` | `short` | `long` | `followup`), `content`, `model`, `created_at`. Resurs: `title`, `url`, `domain`.
 
-Veze: user 1..n threads, user 1..n topics, topic 1..n threads, thread 1..n messages, message 1..n resources, user n..m topics (interesi).
+Firestore (sve pod `users/{uid}/`, vremena su ISO-8601 UTC stringovi fiksnog oblika, id-evi UUID):
+- `topics/{id}`: name, nameKey (mala slova, za traženje)
+- `threads/{id}`: topicId, topicName, title, snippet (kratki odgovor), createdAt, updatedAt (naslov teme i isječak su denormalizirani da popis treba jedan upit)
+- `threads/{id}/messages/{id}`: role, kind, content, model, createdAt, resources[] (ugrađeni)
+- `activity/{yyyy-MM}`: stamps[] (vremena poruka; iz njih se računaju aktivni dani i niz)
+- dokument korisnika `users/{uid}`: interestTopicIds[]
 
-Statistike profila se računaju upitima, bez posebnih tablica: broj pitanja iz `threads`, broj tema iz `topics`, aktivni dani iz datuma u `messages` grupiranih po danu, dani zaredom iz tih datuma.
+Statistike profila se računaju upitima: broj pitanja iz `threads`, broj tema iz `topics`, aktivni dani i dani zaredom iz `activity` (čista logika u `Services/ActivityCalculator.cs`).
 
 ## LLM ponašanje
 
-- Novo pitanje: jedan poziv koji vraća strukturirani JSON: `topic` (kratki naziv teme), `title` (kratki naslov), `short_answer` (maks. 2 do 3 rečenice, na hrvatskom), `resources[]` (title, url). Backend povezuje `topic` s postojećom temom korisnika ili stvara novu. Tako pitanja ostaju razvrstana bez dodatne logike.
+- Novo pitanje: jedan poziv koji vraća strukturirani JSON: `topic` (kratki naziv teme), `title` (kratki naslov), `short_answer` (maks. 2 do 3 rečenice, na hrvatskom), `resources[]` (title, source, query; vidi Resursi). Aplikacija povezuje `topic` s postojećom temom korisnika ili stvara novu. Tako pitanja ostaju razvrstana bez dodatne logike.
 - Elaboriraj: ZASEBAN poziv (ne dobiva se odmah uz kratki odgovor; cilj je manje tokena). Šalje pitanje i kratki odgovor kao kontekst i sprema novu poruku `kind = long`. Optimizacija tokena je kasniji posao.
 - Potpitanje: nova poruka `followup` u istom threadu, s povijesti threada kao kontekstom (ograniči duljinu konteksta).
-- Resursi (napomena za Blazor WASM): HTTP provjera URL-a iz preglednika ne radi zbog CORS-a, pa provjera mora ići u Edge Function. Do tada `ResourceMapper` samo odbacuje ne-http(s) adrese, a mock resursi su pretrage na Wikipediji. LLM često izmisli URL-ove. Prije spremanja provjeri da URL postoji (HTTP provjera) ili odbaci neprovjerene, odnosno prikaži kao predloženu pretragu. Ovo riješi prije nego što resursi uđu u UI.
+- Resursi: LLM često izmisli URL-ove, a bez servera ih ne možemo provjeriti (CORS). Zato model NE vraća URL-ove: za svaki resurs vraća `title`, `source` (jedno od `wikipedia`, `britannica`, `khanacademy`, `youtube`) i `query`, a adresu pretrage slaže `Domain/ResourceSearchLinks.cs`. Resursi su dakle predložene pretrage na poznatim stranicama, i uvijek vode na valjanu stranicu. `ResourceMapper` dodatno odbacuje sve što nije http(s).
 
 ## Izvan MVP-a (kasnije)
 
@@ -64,12 +66,11 @@ Statistike profila se računaju upitima, bez posebnih tablica: broj pitanja iz `
 
 ## Predloženi redoslijed rada
 
-1. Skeleton Blazor WASM projekta i Supabase migracija za gornju shemu. (GOTOVO: `src/Curiosity`, `supabase/migrations/`.)
-2. Auth (Google OAuth preko Supabasea) i sesije.
-3. `ILlmProvider` + implementacija za odabrani besplatni API preko Supabase Edge Function; novo pitanje (JSON izlaz, razvrstavanje u temu).
-4. Servisi: popis threadova, dohvat threada, Elaboriraj, potpitanje, profil (statistika, interesi).
-5. Ekrani (Razor komponente), redom: prijava, početna, pitanje, profil.
-6. Provjera resursa, rukovanje greškama i limitima LLM-a (besplatna razina ima kvote).
+1. Skeleton Blazor WASM projekta. (GOTOVO: `src/Curiosity`.)
+2. Ekrani (Razor komponente) i servisi s mock podacima. (GOTOVO.)
+3. Objava na GitHub Pages. (GOTOVO: https://egreblo.github.io/LearningApp/.)
+4. Firebase: Auth, Firestore i Firebase AI Logic iza postojećih sučelja. (Kod napisan; čeka korisnikov Firebase projekt i provjeru uživo, vidi `docs/POSTAVLJANJE.md`.)
+5. Rukovanje greškama i limitima LLM-a i Firestorea (besplatna razina ima kvote).
 
 ## Pravila rada
 

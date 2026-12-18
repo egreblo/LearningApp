@@ -6,6 +6,7 @@ namespace Curiosity.Layout;
 
 /// <summary>
 /// Čuvar ruta: neprijavljeni korisnik vidi samo /prijava, a prijavljeni ne vidi prijavu.
+/// Čeka da se utvrdi stanje prijave, da osvježavanje stranice ne baci prijavljenog korisnika na prijavu.
 /// </summary>
 public partial class MainLayout : IDisposable
 {
@@ -14,12 +15,16 @@ public partial class MainLayout : IDisposable
     [Inject] private IAuthService Auth { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
+    private bool _ready;
     private bool _allowed;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += OnLocationChanged;
         Auth.Changed += OnAuthChanged;
+
+        await Auth.InitializeAsync();
+        _ready = true;
         Evaluate();
     }
 
@@ -29,6 +34,7 @@ public partial class MainLayout : IDisposable
 
     private void Refresh()
     {
+        if (!_ready) return;
         Evaluate();
         StateHasChanged();
     }

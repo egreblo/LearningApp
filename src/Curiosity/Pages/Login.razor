@@ -9,6 +9,10 @@
         <p>Brzo upiši što te zanima, dobij kratak odgovor i resurse, pa se vrati kad želiš dublje.</p>
     </div>
     <div class="login-actions">
+        @if (_error is not null)
+        {
+            <div class="error" role="alert">@_error</div>
+        }
         <button type="button" class="btn btn-primary btn-block" @onclick="SignInAsync" disabled="@_busy">
             Nastavi s Googleom
         </button>

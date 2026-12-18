@@ -1,0 +1,10 @@
+{
+  "apiKey": "",
+  "authDomain": "",
+  "projectId": "",
+  "appId": "",
+  "storageBucket": "",
+  "messagingSenderId": "",
+  "aiModel": "gemini-4-hydrogen",
+  "appCheckSiteKey": ""
+}
