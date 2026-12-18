@@ -1,0 +1,119 @@
+@page "/pitanje"
+@page "/pitanje/{Id:guid}"
+
+<PageTitle>@(_detail?.Thread.Title ?? "Novo pitanje") · Znatiželja</PageTitle>
+
+<div class="screen">
+    <header class="screen-header">
+        <a class="icon-btn" href="" aria-label="Natrag"><Icon Name="back" Size="20" /></a>
+        <div class="grow">
+            <div class="header-title">@(_detail is null ? "Novo pitanje" : "Pitanje")</div>
+            @if (_detail is not null)
+            {
+                <div class="header-sub">@_detail.TopicName</div>
+            }
+        </div>
+    </header>
+
+    <div class="screen-body chat" @ref="_chat">
+        @if (Id is not null && _loading)
+        {
+            <p class="thinking">Učitavanje…</p>
+        }
+        else if (Id is not null && _detail is null)
+        {
+            <p class="hint">Ovo pitanje ne postoji.</p>
+        }
+        else if (_detail is null)
+        {
+            <p class="hint">Upiši pitanje ili samo temu koja te zanima. Dobit ćeš kratak odgovor i resurse.</p>
+        }
+        else
+        {
+            @if (Question is { } question)
+            {
+                <div class="bubble">@question.Content</div>
+            }
+
+            @if (ShortAnswer is { } shortAnswer)
+            {
+                <div class="answer">
+                    <div class="label">Odgovor</div>
+                    <p>@shortAnswer.Content</p>
+
+                    @if (_showLong && LongAnswer is { } longAnswer)
+                    {
+                        @foreach (var paragraph in Paragraphs(longAnswer.Content))
+                        {
+                            <p>@paragraph</p>
+                        }
+                    }
+
+                    <div class="actions">
+                        <button type="button" class="btn btn-sm" @onclick="ToggleLongAsync" disabled="@_busy">
+                            @(_showLong ? "Sažmi" : "Elaboriraj")
+                        </button>
+                    </div>
+                </div>
+
+                @if (shortAnswer.Resources.Count > 0)
+                {
+                    <div class="resources">
+                        <div class="label">Resursi</div>
+                        <div class="res-list">
+                            @foreach (var resource in shortAnswer.Resources)
+                            {
+                                <a class="res" href="@resource.Url" target="_blank" rel="noopener noreferrer">
+                                    <div class="grow">
+                                        <div class="res-title">@resource.Title</div>
+                                        <div class="res-domain">@resource.Domain</div>
+                                    </div>
+                                    <Icon Name="external" />
+                                </a>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+
+            @foreach (var message in Followups)
+            {
+                @if (message.Role == MessageRole.User)
+                {
+                    <div class="bubble">@message.Content</div>
+                }
+                else
+                {
+                    <div class="answer">
+                        @foreach (var paragraph in Paragraphs(message.Content))
+                        {
+                            <p>@paragraph</p>
+                        }
+                    </div>
+                }
+            }
+        }
+
+        @if (_busy)
+        {
+            <p class="thinking" role="status">Razmišljam…</p>
+        }
+    </div>
+
+    <footer class="screen-footer">
+        @if (_error is not null)
+        {
+            <div class="error" role="alert">@_error</div>
+        }
+        <form class="composer" @onsubmit="SubmitAsync">
+            <input class="input" type="text" maxlength="500"
+                   aria-label="@(_detail is null ? "Pitanje" : "Potpitanje")"
+                   placeholder="@(_detail is null ? "Upiši pitanje ili temu" : "Postavi potpitanje")"
+                   @bind="_input" @bind:event="oninput" disabled="@_busy" />
+            <button type="submit" class="send-btn" aria-label="Pošalji"
+                    disabled="@(_busy || string.IsNullOrWhiteSpace(_input))">
+                <Icon Name="send" Size="18" />
+            </button>
+        </form>
+    </footer>
+</div>

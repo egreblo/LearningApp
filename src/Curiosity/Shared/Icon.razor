@@ -1,0 +1,27 @@
+<svg width="@Size" height="@Size" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @switch (Name)
+    {
+        case "chevron-right":
+            <path d="M9 6l6 6-6 6" />
+            break;
+        case "back":
+            <path d="M15 6l-6 6 6 6" />
+            break;
+        case "plus":
+            <path d="M12 5v14M5 12h14" />
+            break;
+        case "send":
+            <path d="M12 19V5M6 11l6-6 6 6" />
+            break;
+        case "external":
+            <path d="M7 17L17 7M9 7h8v8" />
+            break;
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    [Parameter] public int Size { get; set; } = 16;
+}

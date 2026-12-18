@@ -1,0 +1,17 @@
+@page "/prijava"
+
+<PageTitle>Prijava · Znatiželja</PageTitle>
+
+<div class="screen">
+    <div class="login">
+        <div class="logo">Z</div>
+        <h1>Zapiši pitanje.<br />Nauči više o tome.</h1>
+        <p>Brzo upiši što te zanima, dobij kratak odgovor i resurse, pa se vrati kad želiš dublje.</p>
+    </div>
+    <div class="login-actions">
+        <button type="button" class="btn btn-primary btn-block" @onclick="SignInAsync" disabled="@_busy">
+            Nastavi s Googleom
+        </button>
+        <p class="legal">Nastavkom prihvaćaš uvjete korištenja i politiku privatnosti.</p>
+    </div>
+</div>

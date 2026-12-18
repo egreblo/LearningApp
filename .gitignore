@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+.vs/
+*.user
+.env
+.env.local
+supabase/.temp/
+supabase/.branches/
+appsettings.Development.json

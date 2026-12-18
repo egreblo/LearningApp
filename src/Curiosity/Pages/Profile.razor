@@ -1,0 +1,93 @@
+@page "/profil"
+
+<PageTitle>Profil · Znatiželja</PageTitle>
+
+<div class="screen">
+    <header class="screen-header">
+        <a class="icon-btn" href="" aria-label="Natrag"><Icon Name="back" Size="20" /></a>
+        <div class="header-title">Profil</div>
+    </header>
+
+    <div class="screen-body">
+        @if (_overview is null || User is null)
+        {
+            <p class="empty">Učitavanje…</p>
+        }
+        else
+        {
+            <div class="profile">
+                <div class="identity">
+                    <div class="avatar-lg">@User.Initial</div>
+                    <div>
+                        <div class="identity-name">@User.Name</div>
+                        <div class="identity-email">@User.Email</div>
+                    </div>
+                </div>
+
+                <div class="stats">
+                    <div class="stat">
+                        <div class="stat-value">@_overview.Stats.Questions</div>
+                        <div class="stat-label">Pitanja</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value">@_overview.Stats.Topics</div>
+                        <div class="stat-label">Teme</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-value">@_overview.Stats.StreakDays</div>
+                        <div class="stat-label">Dana zaredom</div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="section-head">
+                        <div class="section-title">Aktivni dani</div>
+                        <div class="label">zadnjih 12 tjedana</div>
+                    </div>
+                    <div class="heat" role="img" aria-label="Kalendar aktivnih dana u zadnjih 12 tjedana">
+                        @foreach (var level in _overview.HeatmapLevels)
+                        {
+                            <div class="lv@(level)"></div>
+                        }
+                    </div>
+                    <div class="legend">
+                        <span>Manje</span>
+                        <div class="lv0"></div>
+                        <div class="lv1"></div>
+                        <div class="lv2"></div>
+                        <div class="lv3"></div>
+                        <div class="lv4"></div>
+                        <span>Više</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="section-title" style="margin-bottom:10px">Interesi</div>
+                    <div class="chips">
+                        @foreach (var interest in _overview.Interests)
+                        {
+                            <span class="chip">@interest.Name</span>
+                        }
+
+                        @if (_adding)
+                        {
+                            <form @onsubmit="AddInterestAsync">
+                                <input class="input chip-input" type="text" maxlength="40"
+                                       aria-label="Novi interes" placeholder="Naziv teme"
+                                       @bind="_newInterest" @bind:event="oninput" @ref="_interestInput" />
+                            </form>
+                        }
+                        else
+                        {
+                            <button type="button" class="chip-add" @onclick="StartAdding">+ Dodaj</button>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <footer class="screen-footer">
+        <button type="button" class="btn btn-block" @onclick="SignOutAsync">Odjava</button>
+    </footer>
+</div>

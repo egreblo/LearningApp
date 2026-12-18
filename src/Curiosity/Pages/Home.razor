@@ -1,0 +1,46 @@
+﻿@page "/"
+
+<PageTitle>Pitanja · Znatiželja</PageTitle>
+
+<div class="screen">
+    <header class="screen-header main">
+        <h1 class="screen-title">Pitanja</h1>
+        <a class="avatar" href="profil" aria-label="Profil">@Initial</a>
+    </header>
+
+    <div class="screen-body list">
+        @if (_groups is null)
+        {
+            <p class="empty">Učitavanje…</p>
+        }
+        else if (_groups.Count == 0)
+        {
+            <p class="empty">Još nema pitanja. Zapiši prvo.</p>
+        }
+        else
+        {
+            @foreach (var group in _groups)
+            {
+                <div class="group-label">@group.Label</div>
+                @foreach (var row in group.Rows)
+                {
+                    <a class="row" href="pitanje/@row.Item.Id">
+                        <div class="grow">
+                            <div class="row-title">@row.Item.Title</div>
+                            <div class="row-snippet">@row.Item.Snippet</div>
+                            <div class="row-meta">@row.Item.TopicName · @row.WhenLabel</div>
+                        </div>
+                        <Icon Name="chevron-right" />
+                    </a>
+                }
+            }
+        }
+    </div>
+
+    <footer class="screen-footer">
+        <a class="btn btn-primary btn-block" href="pitanje">
+            <Icon Name="plus" Size="18" />
+            Novo pitanje
+        </a>
+    </footer>
+</div>

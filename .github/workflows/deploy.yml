@@ -1,0 +1,57 @@
+# Objava na GitHub Pages pri svakom pushu na "main".
+#
+# Jednokratno podešavanje:
+#   1. Repo -> Settings -> Pages -> Source: "GitHub Actions"
+#   2. Repo -> Settings -> Secrets and variables -> Actions -> Variables:
+#      SUPABASE_URL i SUPABASE_ANON_KEY (anon ključ je javan, smije biti "variable")
+#   Besplatni GitHub Pages traži javni repozitorij.
+name: Objava na GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/Curiosity.Tests
+      - run: dotnet publish src/Curiosity -c Release -o publish
+
+      # Na Pages aplikacija živi na /<ime-repozitorija>/, a ne na korijenu.
+      - name: Postavi base href
+        run: sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' publish/wwwroot/index.html
+
+      # Pages ne zna za rute aplikacije: 404.html služi isti index.html (SPA fallback).
+      - name: SPA fallback i .nojekyll
+        run: |
+          cp publish/wwwroot/index.html publish/wwwroot/404.html
+          touch publish/wwwroot/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
