@@ -1,10 +1,11 @@
 {
-  "apiKey": "",
-  "authDomain": "",
-  "projectId": "",
-  "appId": "",
-  "storageBucket": "",
-  "messagingSenderId": "",
+  "apiKey": "AIzaSyCu1f7zpL49Su3GF2AJ5QL6Dvn_dKKRj8w",
+  "authDomain": "learning-app-21a1b.firebaseapp.com",
+  "projectId": "learning-app-21a1b",
+  "storageBucket": "learning-app-21a1b.firebasestorage.app",
+  "messagingSenderId": "1081429968174",
+  "appId": "1:1081429968174:web:9eb2a26002b3fe838626bf",
+  "measurementId": "G-K10MSLD3FF",
   "aiModel": "gemini-4-hydrogen",
-  "appCheckSiteKey": ""
+  "appCheckSiteKey": "6LfQ20ouAAAAACiIVwbnE0SrQ3X69NVPox35xrL9"
 }
